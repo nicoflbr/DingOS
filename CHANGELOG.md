@@ -1,0 +1,58 @@
+# Changelog
+
+Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 to 1.10 predate this public repository, there are no commits or downloads for them.
+
+## [1.11] - 2026-12-22
+
+- First public release
+- Neutral greeting in the settings, your own can be set at build time
+- Requests to weather and map services identify the app with version and project address
+- Documentation and code comments in English, the app itself stays in German
+
+## 1.10 - 2026-12-22
+
+- Photo order adjustable: shuffled (as before) or in order
+- The app is now called DingOS on the frame as well. Package name and photo folder `Bilderrahmen` stay the same so that settings and photos are kept.
+
+## 1.9 - 2026-12-22
+
+- Forecast until midnight when tapping the weather, with chance of rain
+
+## 1.8 - 2026-12-22
+
+- Greeting in the settings
+- Night mode with adjustable times, optionally completely dark
+
+## 1.7 - 2026-12-22
+
+- App can be selected as home screen
+
+## 1.6 - 2026-12-22
+
+- Photo grid keeps its position while selecting and managing
+
+## 1.5 - 2026-12-22
+
+- Rotate photos, "no album" as a move target
+
+## 1.4 - 2026-12-22
+
+- Reworked animations
+
+## 1.3 - 2026-12-22
+
+- New design and photo management
+
+## 1.2 - 2026-12-22
+
+- Capture location from the camera data
+
+## 1.1 - 2026-12-22
+
+- Selectable weather source
+
+## 1.0 - 2026-12-22
+
+- First version
+
+[1.11]: https://github.com/nicoflbr/DingOS/releases/tag/v1.11

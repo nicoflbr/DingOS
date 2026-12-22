@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fotos an den Bilderrahmen</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:17px/1.5 system-ui,-apple-system,Roboto,sans-serif;background:#ebdcc3;color:#2c2620;padding:40px 24px;max-width:480px;margin:0 auto}
+h1{font-family:"Cormorant Garamond",Georgia,serif;font-size:34px;font-weight:500;line-height:1.25}
+p{color:#655640;margin-top:10px}
+label,button{display:block;width:100%;margin-top:32px;padding:18px;border:0;border-radius:2px;background:#2c2620;color:#fff;font:600 18px/1.2 inherit;font-family:inherit;text-align:center}
+label.off{opacity:.5;pointer-events:none}
+input{position:absolute;opacity:0;width:1px;height:1px}
+input:focus-visible+label{outline:3px solid #2c2620;outline-offset:3px}
+#bar{height:8px;border-radius:0;background:#d0bfa2;margin-top:32px;overflow:hidden;visibility:hidden}
+#fill{height:100%;width:100%;background:#2c2620;transform:scaleX(0);transform-origin:0 0;transition:transform .2s}
+#st{color:#2c2620;min-height:1.5em}
+#err{color:#9b2c1f;white-space:pre-line}
+</style></head><body>
+<h1>Fotos an den Bilderrahmen senden</h1>
+<p>Die Fotos gehen direkt über dein WLAN auf den Rahmen.</p>
+<input type="file" id="f" accept="image/*" multiple><label for="f" id="l">Fotos auswählen</label>
+<div id="bar"><div id="fill"></div></div>
+<p id="st" role="status"></p><p id="err" role="alert"></p>
+<script>
+var $=function(i){return document.getElementById(i)},MAX=2560;
+function load(file){return new Promise(function(ok,no){var u=URL.createObjectURL(file),m=new Image();
+ m.onload=function(){ok({m:m,u:u})};m.onerror=function(){URL.revokeObjectURL(u);no()};m.src=u})}
+function shrink(file){return load(file).then(function(r){var m=r.m,k=Math.min(1,MAX/Math.max(m.naturalWidth,m.naturalHeight)),c=document.createElement('canvas');
+ c.width=Math.round(m.naturalWidth*k);c.height=Math.round(m.naturalHeight*k);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(m,0,0,c.width,c.height);
+ URL.revokeObjectURL(r.u);return new Promise(function(ok,no){c.toBlob(function(b){c.width=c.height=0;b?ok(b):no()},'image/jpeg',.9)})})
+ .catch(function(){return file})}
+/* Copy camera data (date) from the original into the scaled JPG, orientation is already applied */
+async function withExif(file,jpg){try{if(jpg===file)return jpg;
+ var a=new Uint8Array(await file.slice(0,2097152).arrayBuffer()),t=-1,n=0,i;
+ if(a[0]===255&&a[1]===216){for(i=2;i+4<a.length&&a[i]===255&&a[i+1]!==218;){var l=a[i+2]*256+a[i+3];if(a[i+1]===225&&a[i+4]===69&&a[i+5]===120){t=i+10;n=l-8;break}i+=2+l}}
+ else for(i=0;i+14<a.length;i++)if(a[i]===69&&a[i+1]===120&&a[i+2]===105&&a[i+3]===102&&!a[i+4]&&!a[i+5]&&(a[i+6]===73||a[i+6]===77)&&a[i+6]===a[i+7]){t=i+6;n=Math.min(65500,a.length-t);break}
+ if(t<0)return jpg;
+ var x=a.slice(t,t+n),d=new DataView(x.buffer),le=x[0]===73,o=d.getUint32(4,le),c=d.getUint16(o,le);
+ for(i=0;i<c;i++){var e=o+2+i*12;if(d.getUint16(e,le)===274)d.setUint16(e+8,1,le)}
+ var L=x.length+8;return new Blob([new Uint8Array([255,216,255,225,L>>8,L&255,69,120,105,102,0,0]),x,jpg.slice(2)],{type:'image/jpeg'})}catch(e){return jpg}}
+function send(b){return fetch(location.pathname.replace(/\/$/,'')+'/photo',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:b})
+ .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t)})},function(){throw new Error('Keine Verbindung zum Rahmen. Ist die Seite dort noch offen?')})}
+$('f').onchange=async function(){var a=[].slice.call(this.files),ok=0,e=[];if(!a.length)return;
+ $('l').className='off';$('bar').style.visibility='visible';$('err').textContent='';
+ for(var i=0;i<a.length;i++){$('st').textContent='Foto '+(i+1)+' von '+a.length+' wird gesendet';$('fill').style.transform='scaleX('+(i/a.length)+')';
+  try{await send(await withExif(a[i],await shrink(a[i])));ok++}catch(x){e.push(a[i].name+': '+x.message);if(/Keine Verbindung/.test(x.message))break}}
+ $('fill').style.transform='scaleX('+(ok/a.length)+')';
+ $('st').textContent=ok===1?'1 Foto ist auf dem Rahmen.':ok+' Fotos sind auf dem Rahmen.';$('err').textContent=e.join('\n');
+ $('l').className='';$('l').textContent='Weitere Fotos auswählen';this.value=''};
+</script></body></html>
