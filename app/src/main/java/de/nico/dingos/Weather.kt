@@ -1,4 +1,4 @@
-package de.nico.bilderrahmen
+package de.nico.dingos
 
 import android.content.Context
 import org.json.JSONArray

@@ -39,7 +39,7 @@ Photos, clock and weather. No cloud, no account, no ads.
 1. Enable USB debugging on the frame and connect it to your PC via USB.
 2. Install the APK from the [latest release](https://github.com/nicoflbr/DingOS/releases/latest):
    ```sh
-   adb install -r -g dingos-1.11.apk
+   adb install -r -g dingos-1.12.apk
    ```
 3. Open DingOS and choose Wi-Fi ("WLAN") and the place for the weather ("Ort für das Wetter") in the settings.
 
@@ -57,7 +57,7 @@ For the frame to start straight into this app after power-on, the manufacturer a
 | Tap the rest of the panel, or long press | Control bar |
 | Swipe | Next or previous photo |
 
-Photos live in the `Bilderrahmen` folder (German for "photo frame") in internal storage. Every subfolder is an album. Loose photos appear under "Alle Fotos" (all photos). JPG, PNG and WEBP are supported, Android 6 cannot read HEIC.
+Photos live in the `DingOS` folder in internal storage. Every subfolder is an album. Loose photos appear under "Alle Fotos" (all photos). JPG, PNG and WEBP are supported, Android 6 cannot read HEIC.
 
 ## Privacy
 

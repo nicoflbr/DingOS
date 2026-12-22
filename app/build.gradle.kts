@@ -3,14 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "de.nico.bilderrahmen"
+    namespace = "de.nico.dingos"
     compileSdk = 35
     defaultConfig {
-        applicationId = "de.nico.bilderrahmen"
+        applicationId = "de.nico.dingos"
         minSdk = 23
         targetSdk = 23
-        versionCode = 13
-        versionName = "1.11"
+        versionCode = 14
+        versionName = "1.12"
         // Personal greeting on the settings page, e.g. ./gradlew assembleRelease "-Pgreeting=Hallo Anna,"
         val greeting = providers.gradleProperty("greeting").getOrElse("").replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "GREETING", "\"$greeting\"")

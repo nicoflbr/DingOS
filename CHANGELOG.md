@@ -2,6 +2,11 @@
 
 Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 to 1.10 predate this public repository, there are no commits or downloads for them.
 
+## [1.12] - 2026-12-22
+
+- The photo folder is now called `DingOS`. An existing `Bilderrahmen` folder is renamed automatically on the first start, photos and albums are kept.
+- New package name `de.nico.dingos`. The app installs as a new app next to 1.11, so settings, favorites and the rotation of PNG and WEBP files have to be set again. Photos are kept because they are in internal storage.
+
 ## [1.11] - 2026-12-22
 
 - First public release
@@ -56,3 +61,4 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 
 - First version
 
 [1.11]: https://github.com/nicoflbr/DingOS/releases/tag/v1.11
+[1.12]: https://github.com/nicoflbr/DingOS/releases/tag/v1.12

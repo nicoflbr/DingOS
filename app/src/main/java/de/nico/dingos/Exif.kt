@@ -1,4 +1,4 @@
-package de.nico.bilderrahmen
+package de.nico.dingos
 
 import java.io.File
 import java.io.RandomAccessFile

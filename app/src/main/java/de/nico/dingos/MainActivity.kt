@@ -1,4 +1,4 @@
-package de.nico.bilderrahmen
+package de.nico.dingos
 
 import android.Manifest
 import android.animation.*
@@ -20,6 +20,7 @@ import android.widget.*
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.Executors
@@ -73,7 +74,9 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        p = getSharedPreferences("rahmen", MODE_PRIVATE)
+        p = getSharedPreferences("settings", MODE_PRIVATE)
+        // Before favs and turns are loaded, so they already see the new paths
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) moveFolder()
         random = p.getBoolean("random", true)
         secs = p.getInt("secs", 15); trans = p.getString("trans", "weich")!!; clock = p.getBoolean("clock", true); weather = p.getBoolean("weather", true)
         night = p.getBoolean("night", true); bri = p.getInt("bri", 4); clean = p.getBoolean("clean", false); album = p.getString("album", "alle")!!
@@ -87,7 +90,26 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
-        if (res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) { disk.execute { Photos.prepareFolder(applicationContext) }; rescan() }
+        if (res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) { moveFolder(); disk.execute { Photos.prepareFolder(applicationContext) }; rescan() }
+    }
+
+    /** Moves the old photo folder and rewrites stored paths (favorites, rotations) to match. Idempotent. */
+    private fun moveFolder() {
+        Photos.migrate(applicationContext)
+        val oldDir = File(Photos.storage, "Bilderrahmen")
+        if (oldDir.exists()) return
+        val oldP = oldDir.path + "/"
+        val newP = Photos.root.path + "/"
+        fun fixed(s: String) = if (s.startsWith(oldP)) newP + s.removePrefix(oldP) else s
+        val stored = p.getStringSet("favs", emptySet())!!
+        val newStored = HashSet(stored.map { fixed(it) })
+        if (newStored != stored) p.edit().putStringSet("favs", newStored).apply()
+        favs = HashSet(favs.map { fixed(it) })
+        val te = turns.edit(); var turnsChanged = false
+        turns.all.forEach { (k, v) -> if (v is Int && k.startsWith(oldP)) { te.remove(k).putInt(fixed(k), v); turnsChanged = true } }
+        if (turnsChanged) te.apply()
+        val moved = Photos.extra.filterKeys { it.startsWith(oldP) }
+        for ((k, v) in moved) { Photos.extra.remove(k); Photos.extra[fixed(k)] = v }
     }
 
     override fun onResume() {
@@ -259,7 +281,7 @@ class MainActivity : Activity() {
         save(); syncMenu(); rescan()
     }
 
-    private val turns by lazy { getSharedPreferences("drehung", MODE_PRIVATE) }
+    private val turns by lazy { getSharedPreferences("rotation", MODE_PRIVATE) }
     private fun saveTurns() = turns.edit().clear().apply { Photos.extra.forEach { (k, v) -> if (v != 0) putInt(k, v) } }.apply()
     private var quick = false
     private fun rotate(sel: List<String>, then: () -> Unit) {
@@ -299,7 +321,7 @@ class MainActivity : Activity() {
     private fun showWeather(r: Wx) { wx = r; wxAt = SystemClock.elapsedRealtime(); wxTry = wxAt; wxIcon.setImageResource(Weather.icon(r.code, r.day)); wxText.text = r.text; showInfo() }
 
     // ---------- Capture location: each area is looked up only once ----------
-    private val places by lazy { getSharedPreferences("orte", MODE_PRIVATE) }
+    private val places by lazy { getSharedPreferences("places", MODE_PRIVATE) }
     private val asked = HashMap<String, Long>()
     private fun caption(path: String) {
         val c = captions[path]
@@ -318,7 +340,7 @@ class MainActivity : Activity() {
                 val n = Weather.placeName(applicationContext, pos)
                 places.edit().putString(pos, n).apply()
                 ui.post { shown?.let { if (captions[it]?.second == pos) { caption(it); showInfo() } } }
-            } catch (e: Exception) { android.util.Log.w("bilderrahmen", "Aufnahmeort: $e") }
+            } catch (e: Exception) { android.util.Log.w("dingos", "Aufnahmeort: $e") }
             try { Thread.sleep(1100) } catch (e: InterruptedException) { } // at most one request per second
         }
     }
@@ -332,7 +354,7 @@ class MainActivity : Activity() {
                 val r = Weather.current(applicationContext, src.key, la, lo, mine)
                 ui.post { if (src.key != source().key || mine?.url != own()?.url) return@post
                     if (tell) say("${src.name}: ${r.temp} °C"); showWeather(r) }
-            } catch (e: Exception) { android.util.Log.w("bilderrahmen", "Wetter: $e"); if (tell) ui.post { say(if (src.key == "own" && e.message != null) e.message!! else if (e is java.io.FileNotFoundException) "${src.name} hat für diesen Ort keine Daten" else "${src.name} ist nicht erreichbar") } }
+            } catch (e: Exception) { android.util.Log.w("dingos", "Wetter: $e"); if (tell) ui.post { say(if (src.key == "own" && e.message != null) e.message!! else if (e is java.io.FileNotFoundException) "${src.name} hat für diesen Ort keine Daten" else "${src.name} ist nicht erreichbar") } }
         }
     }
 
@@ -355,7 +377,7 @@ class MainActivity : Activity() {
         if (day.isNotEmpty() && key == dayKey && SystemClock.elapsedRealtime() - dayAt < 600_000) { showDay(src); return }
         page("Heute", "").addView(text("Vorhersage wird geladen", 32f, MUTED), frame(WRAP, WRAP, Gravity.CENTER))
         net.execute {
-            val r = try { Weather.today(applicationContext, src.key, la, lo) } catch (e: Exception) { android.util.Log.w("bilderrahmen", "Vorhersage: $e"); emptyList<Hour>() }
+            val r = try { Weather.today(applicationContext, src.key, la, lo) } catch (e: Exception) { android.util.Log.w("dingos", "Vorhersage: $e"); emptyList<Hour>() }
             ui.post {
                 if (r.isNotEmpty()) { day = r; dayKey = key; dayAt = SystemClock.elapsedRealtime() }
                 if (view != V.DAY) return@post
@@ -413,7 +435,7 @@ class MainActivity : Activity() {
         fails = 0
         empty.visibility = if (play.isEmpty()) View.VISIBLE else View.GONE
         if (play.isEmpty()) {
-            empty.text = "Noch keine Fotos\n\nAm PC: Fotos in den Ordner \u201EBilderrahmen\u201C kopieren.\nVom Handy: Bildschirm gedrückt halten und \u201ESenden\u201C antippen."
+            empty.text = "Noch keine Fotos\n\nAm PC: Fotos in den Ordner \u201EDingOS\u201C kopieren.\nVom Handy: Bildschirm gedrückt halten und \u201ESenden\u201C antippen."
             shown = null; front.alpha = 0f; back.alpha = 0f
         } else if (cur == null || cur !in set || shown == null) show() else preload()
     }
@@ -460,7 +482,7 @@ class MainActivity : Activity() {
         restart()
     }
 
-    private fun compose(path: String): Pic? = try { Photos.compose(path).also { val c = Photos.caption(path); captions[path] = c; c.second?.let { pos -> ui.post { findPlace(pos) } } } } catch (e: Throwable) { android.util.Log.w("bilderrahmen", "Foto: $e"); null }
+    private fun compose(path: String): Pic? = try { Photos.compose(path).also { val c = Photos.caption(path); captions[path] = c; c.second?.let { pos -> ui.post { findPlace(pos) } } } } catch (e: Throwable) { android.util.Log.w("dingos", "Foto: $e"); null }
 
     private fun preload() {
         if (ready != null || play.size < 2) return
@@ -643,7 +665,7 @@ class MainActivity : Activity() {
     /** Runs a file operation in the background, then rescans and refreshes the view */
     private fun work(job: () -> (() -> Unit)) {
         disk.execute {
-            val after = try { job() } catch (e: Exception) { android.util.Log.w("bilderrahmen", "Verwalten: $e"); { say("Das hat nicht geklappt") } }
+            val after = try { job() } catch (e: Exception) { android.util.Log.w("dingos", "Verwalten: $e"); { say("Das hat nicht geklappt") } }
             ui.post { after(); picked.clear(); save(); rescan { if (view == V.ALBUM) { if (inAlbum != null) reload() else openAlbums() } } }
         }
     }
@@ -865,7 +887,7 @@ class MainActivity : Activity() {
         if (q.length < 2) return
         say("Suche läuft")
         net.execute {
-            val r = try { Weather.search(applicationContext, q) } catch (e: Exception) { android.util.Log.w("bilderrahmen", "Ort: $e"); null }
+            val r = try { Weather.search(applicationContext, q) } catch (e: Exception) { android.util.Log.w("dingos", "Ort: $e"); null }
             ui.post {
                 if (!active || isFinishing) return@post
                 if (r == null) { say("Keine Internetverbindung"); return@post }

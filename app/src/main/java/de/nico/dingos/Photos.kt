@@ -1,4 +1,4 @@
-package de.nico.bilderrahmen
+package de.nico.dingos
 
 import android.content.Context
 import android.graphics.*
@@ -17,10 +17,26 @@ class Scan(val albums: List<Album>, val heic: Int)
 /** Finds photos in internal storage and prepares them for the display. */
 object Photos {
     val storage: File get() = Environment.getExternalStorageDirectory()
-    val root: File get() = File(storage, "Bilderrahmen")
+    val root: File get() = File(storage, "DingOS")
     val phoneDir: File get() = File(root, "Vom Handy")
     private val ext = setOf("jpg", "jpeg", "png", "webp", "bmp", "gif")
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    /**
+     * Renames the old photo folder "Bilderrahmen" to "DingOS". Never deletes photos.
+     * An empty DingOS folder is removed first. If DingOS has content, the old folder is left alone.
+     * Needs the storage permission.
+     */
+    fun migrate(c: Context) {
+        val old = File(storage, "Bilderrahmen")
+        if (!old.isDirectory) return
+        if (root.isDirectory && root.list()?.isEmpty() == true) root.delete()
+        if (root.exists()) return
+        val before = old.walk().filter { it.isFile }.map { it.path }.toList()
+        if (!old.renameTo(root)) return
+        val after = before.map { root.path + it.removePrefix(old.path) }
+        MediaScannerConnection.scanFile(c, (before + after).toTypedArray(), null, null)
+    }
 
     fun prepareFolder(c: Context) {
         root.mkdirs()
@@ -72,7 +88,7 @@ object Photos {
     /** Rotates 90 degrees clockwise, for JPG permanently in the file and without quality loss */
     fun rotate(c: Context, path: String) {
         val next = when (turn(path)) { 0 -> 6; 90 -> 3; 180 -> 8; else -> 1 }
-        val ok = try { Exif.writeOrientation(path, next) } catch (e: Exception) { android.util.Log.w("bilderrahmen", "Drehen: $e"); false }
+        val ok = try { Exif.writeOrientation(path, next) } catch (e: Exception) { android.util.Log.w("dingos", "Drehen: $e"); false }
         if (ok) changed(c, listOf(path)) else extra[path] = ((extra[path] ?: 0) + 90) % 360
     }
 

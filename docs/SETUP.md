@@ -14,8 +14,8 @@ adb pull /sdcard/ backup/
 ## 2. Install and check the app
 
 ```sh
-adb install -r -g dingos-1.11.apk
-adb shell am start -n de.nico.bilderrahmen/.MainActivity
+adb install -r -g dingos-1.12.apk
+adb shell am start -n de.nico.dingos/.MainActivity
 ```
 
 ## 3. Disable the manufacturer app
@@ -38,11 +38,19 @@ adb reboot
 
 Android then asks which app should be the home screen. Your photos are kept in any case.
 
+## Updating from 1.11 or older
+
+Version 1.12 has a new package name (`de.nico.dingos`), so it installs as a separate app next to the old one. Settings, favorites and the rotation of PNG and WEBP files are not carried over and have to be set again. Photos are kept, because they are in internal storage.
+
+1. Install 1.12 and start it. Grant storage access when asked.
+2. Check that your photos are there.
+3. Only then remove the old app: `adb uninstall de.nico.bilderrahmen`. If the manufacturer app is disabled, the new version is now the only home screen and starts on its own.
+
 ## Troubleshooting
 
 | Problem | Solution |
 |---|---|
-| The frame hangs while starting | `adb shell am start -n de.nico.bilderrahmen/.MainActivity` |
+| The frame hangs while starting | `adb shell am start -n de.nico.dingos/.MainActivity` |
 | The clock starts at 01:00 | The frame does not remember the time, it needs Wi-Fi after power-on |
 | An update is rejected | The APK was signed with a different key, see [README](../README.md#build-it-yourself) |
 
