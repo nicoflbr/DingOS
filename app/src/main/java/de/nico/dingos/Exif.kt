@@ -148,7 +148,7 @@ class Exif(val orientation: Int, val date: Date?, val lat: Double? = null, val l
         private fun plausible(s: String): Date? {
             val d = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).apply { isLenient = false }.parse(s) ?: return null
             val c = Calendar.getInstance().apply { time = d }
-            if (c.get(Calendar.YEAR) < 1995 || d.time > System.currentTimeMillis() + 86_400_000L) return null
+            if (c.get(Calendar.YEAR) < 1995 || (clockSet() && d.time > System.currentTimeMillis() + 86_400_000L)) return null
             val time = s.substring(11)
             if (time == "00:00:00") return null
             if (s.substring(5, 10) == "01:01" && c.get(Calendar.YEAR) <= 2012 && c.get(Calendar.HOUR_OF_DAY) == 0) return null

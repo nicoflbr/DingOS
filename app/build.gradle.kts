@@ -9,11 +9,8 @@ android {
         applicationId = "de.nico.dingos"
         minSdk = 23
         targetSdk = 23
-        versionCode = 14
-        versionName = "1.12"
-        // Personal greeting on the settings page, e.g. ./gradlew assembleRelease "-Pgreeting=Hallo Anna,"
-        val greeting = providers.gradleProperty("greeting").getOrElse("").replace("\\", "\\\\").replace("\"", "\\\"")
-        buildConfigField("String", "GREETING", "\"$greeting\"")
+        versionCode = 15
+        versionName = "1.13"
     }
     buildFeatures { buildConfig = true }
     buildTypes {

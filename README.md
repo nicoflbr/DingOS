@@ -39,7 +39,7 @@ Photos, clock and weather. No cloud, no account, no ads.
 1. Enable USB debugging on the frame and connect it to your PC via USB.
 2. Install the APK from the [latest release](https://github.com/nicoflbr/DingOS/releases/latest):
    ```sh
-   adb install -r -g dingos-1.12.apk
+   adb install -r -g dingos-1.13.apk
    ```
 3. Open DingOS and choose Wi-Fi ("WLAN") and the place for the weather ("Ort für das Wetter") in the settings.
 
@@ -58,6 +58,8 @@ For the frame to start straight into this app after power-on, the manufacturer a
 | Swipe | Next or previous photo |
 
 Photos live in the `DingOS` folder in internal storage. Every subfolder is an album. Loose photos appear under "Alle Fotos" (all photos). JPG, PNG and WEBP are supported, Android 6 cannot read HEIC.
+
+The settings page greets you with "Hallo,". Long press the greeting to set your own. There is no visible button, so it feels like part of the frame.
 
 ## Privacy
 
@@ -84,14 +86,6 @@ The APK ends up in `app/build/outputs/apk/release/`.
 
 > [!IMPORTANT]
 > The APK is signed with your local key `~/.android/debug.keystore`. Android only accepts updates signed with the same key, so your own build can only be installed after uninstalling the release version, and vice versa.
-
-### Personal greeting
-
-The settings page greets you with "Hallo,". You can set your own greeting at build time:
-
-```sh
-./gradlew assembleRelease "-Pgreeting=Hallo Anna,"
-```
 
 ### Changing the language
 

@@ -14,6 +14,9 @@ const val PAPER = 0xFFEBDCC3.toInt()
 class Album(val key: String, val title: String, val files: List<String>)
 class Scan(val albums: List<Album>, val heic: Int)
 
+/** The frame starts in 1970 after power-on until it gets the time over Wi-Fi. Anything before 2026 counts as not set. */
+fun clockSet() = System.currentTimeMillis() >= 1_767_225_600_000L
+
 /** Finds photos in internal storage and prepares them for the display. */
 object Photos {
     val storage: File get() = Environment.getExternalStorageDirectory()

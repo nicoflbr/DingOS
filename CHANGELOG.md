@@ -2,6 +2,12 @@
 
 Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 to 1.10 predate this public repository, there are no commits or downloads for them.
 
+## [1.13] - 2026-12-23
+
+- The greeting can be changed on the frame: long press it on the settings page. The build option `-Pgreeting` is gone.
+- After power-on, clock and date stay hidden until the time is set, instead of showing January 1, 01:00. Night mode also waits for a valid time.
+- Weather loads as soon as the time is set, and capture dates are no longer dropped before that
+
 ## [1.12] - 2026-12-22
 
 - The photo folder is now called `DingOS`. An existing `Bilderrahmen` folder is renamed automatically on the first start, photos and albums are kept.
@@ -61,4 +67,5 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 
 - First version
 
 [1.11]: https://github.com/nicoflbr/DingOS/releases/tag/v1.11
+[1.13]: https://github.com/nicoflbr/DingOS/releases/tag/v1.13
 [1.12]: https://github.com/nicoflbr/DingOS/releases/tag/v1.12

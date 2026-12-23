@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     private var fade: Animator? = null
     private var touched = 0L; private var awakeUntil = 0L
     private var wx: Wx? = null; private var wxAt = 0L; private var wxTry = 0L
-    private var lastText = ""
+    private var lastText = ""; private var timeOk = clockSet()
     private var server: UploadServer? = null
 
     // Views
@@ -249,7 +249,7 @@ class MainActivity : Activity() {
     private val hush = Runnable { toast.animate().alpha(0f).setDuration(300).start() }
 
     private fun showInfo() {
-        for (v in listOf(dial, time, date, rule)) v.visibility = if (clock) View.VISIBLE else View.GONE
+        for (v in listOf(dial, time, date, rule)) v.visibility = if (clock && timeOk) View.VISIBLE else View.GONE
         wxRow.visibility = if (weather && wx != null) View.VISIBLE else View.GONE
     }
 
@@ -300,10 +300,12 @@ class MainActivity : Activity() {
     private val tick: Runnable = object : Runnable {
         override fun run() {
             val d = Date(); val now = SystemClock.elapsedRealtime()
+            // Without a valid time HTTPS fails too, so fetch the weather as soon as the clock is set
+            if (clockSet() != timeOk) { timeOk = !timeOk; showInfo(); if (timeOk && wx == null) wxTry = now - 60_001 }
             val t = SimpleDateFormat("HH:mm", Locale.GERMANY).format(d)
             if (t != lastText) { lastText = t; val s = SimpleDateFormat("EEEE, d. MMMM", Locale.GERMANY).format(d); time.text = t; date.text = s.replace(", ", ",\n"); dial.invalidate(); nDial.invalidate(); nTime.text = t; nDate.text = s }
             val m = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
-            val dark = night && if (nFrom <= nTo) m in nFrom until nTo else m >= nFrom || m < nTo
+            val dark = night && timeOk && if (nFrom <= nTo) m in nFrom until nTo else m >= nFrom || m < nTo
             if (view == V.SLIDE && dark && now > awakeUntil && now - touched > 30_000) setView(V.NIGHT)
             if (view == V.NIGHT && !dark) setView(V.SLIDE)
             if (view == V.ALBUM || view == V.SET || view == V.DAY) { if (now - touched > 180_000) setView(V.SLIDE) }
@@ -728,8 +730,12 @@ class MainActivity : Activity() {
 
     // ---------- Settings ----------
     private fun openSettings() {
-        val left = page(BuildConfig.GREETING.ifEmpty { "Hallo," }, "")
-        (panel.getChildAt(1) as LinearLayout).addView(text("was wollt ihr umstellen?", 30f, INK).apply { gravity = Gravity.CENTER })
+        val left = page(p.getString("greeting", null) ?: "Hallo,", "")
+        (panel.getChildAt(1) as LinearLayout).apply {
+            addView(text("was wollt ihr umstellen?", 30f, INK).apply { gravity = Gravity.CENTER })
+            // Hidden on purpose, so the greeting feels like part of the frame
+            getChildAt(0).setOnLongClickListener { askGreeting(); true }
+        }
         panel.addView(text("Aufnahmeorte:\n© OpenStreetMap-Mitwirkende", 13f, MUTED, mono).apply { gravity = Gravity.CENTER }, frame(SIDE, WRAP, Gravity.BOTTOM or Gravity.END, b = 112))
         val rows = box(false, Gravity.START)
         fun row(label: String, sub: String, vararg right: View) {
@@ -751,6 +757,11 @@ class MainActivity : Activity() {
         row("Nachtabschaltung", "${hm(nFrom)} bis ${hm(nTo)} Uhr, " + if (nClock) "gedimmte Uhr" else "ganz dunkel", pill("Ändern") { askNight() }, switch(night, "Nachtabschaltung") { night = !night })
         row("Helligkeit", "Stufe ${bri + 1} von 5", pill("Dunkler") { bri = (bri - 1).coerceAtLeast(0); applyBrightness(); done() }, pill("Heller") { bri = (bri + 1).coerceAtMost(4); applyBrightness(); done() })
         left.addView(rows, frame(FILL, WRAP, Gravity.TOP, l = 48, t = 18, r = 48))
+    }
+
+    /** An empty field restores the default greeting */
+    private fun askGreeting() = ask("Begrüßung", "Hallo,", p.getString("greeting", null) ?: "", "Speichern") {
+        p.edit().apply { if (it.isEmpty()) remove("greeting") else putString("greeting", it.take(60)) }.apply(); openSettings()
     }
 
     private fun hm(m: Int) = String.format(Locale.GERMANY, "%02d:%02d", m / 60, m % 60)
