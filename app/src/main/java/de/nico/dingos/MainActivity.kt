@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     // Settings
     private var random = true // Shuffle photos or show them by album and file name
     private var secs = 15; private var trans = "weich"; private var clock = true; private var weather = true
-    private var night = true; private var bri = 4; private var clean = false; private var album = "alle"
+    private var night = true; private var bri = 4; private var clean = false; private var stamp = true; private var album = "alle"
     private var favs = HashSet<String>()
     private var nFrom = 22 * 60; private var nTo = 7 * 60; private var nClock = true // Night mode in minutes since midnight
 
@@ -74,6 +74,7 @@ class MainActivity : Activity() {
     private lateinit var menu: LinearLayout; private lateinit var pauseIcon: ImageView; private lateinit var pauseText: TextView; private lateinit var favIcon: ImageView
     private lateinit var panel: FrameLayout; private lateinit var nightView: LinearLayout; private lateinit var nDial: View; private lateinit var nTime: TextView; private lateinit var nDate: TextView
     private lateinit var toast: TextView; private lateinit var hello: TextView; private lateinit var memory: TextView; private var welcome: FrameLayout? = null
+    private lateinit var stampBox: FrameLayout; private lateinit var stampText: View; private lateinit var stampPlace: TextView; private lateinit var stampDate: TextView
     private var sendState: TextView? = null
 
     override fun onCreate(b: Bundle?) {
@@ -84,7 +85,7 @@ class MainActivity : Activity() {
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) moveFolder()
         random = p.getBoolean("random", true)
         secs = p.getInt("secs", 15); trans = p.getString("trans", "weich")!!; clock = p.getBoolean("clock", true); weather = p.getBoolean("weather", true)
-        night = p.getBoolean("night", true); bri = p.getInt("bri", 4); clean = p.getBoolean("clean", false); album = p.getString("album", "alle")!!
+        night = p.getBoolean("night", true); bri = p.getInt("bri", 4); clean = p.getBoolean("clean", false); stamp = p.getBoolean("stamp", true); album = p.getString("album", "alle")!!
         nFrom = p.getInt("nFrom", nFrom); nTo = p.getInt("nTo", nTo); nClock = p.getBoolean("nClock", true)
         favs = HashSet(p.getStringSet("favs", emptySet())!!)
         turns.all.forEach { (k, v) -> if (v is Int) Photos.extra[k] = v }
@@ -206,6 +207,15 @@ class MainActivity : Activity() {
         credits = f; side.addView(f, frame(FILL, WRAP, Gravity.BOTTOM, l = 20, r = 20, b = 44))
         root.addView(side, frame(SIDE, FILL, Gravity.END))
 
+        // Capture place and date on the photo itself, fades in as the panel slides out
+        val cream = 0xFFF8F0E2.toInt(); val st = box(false, Gravity.START).apply { setPadding(28, 72, 28, 30); visibility = View.GONE
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x99000000.toInt(), 0x4D000000, 0)) } // Soft shade, keeps the text readable on bright photos
+        fun line(size: Float, font: Typeface) = text("", size, cream, font).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setShadowLayer(8f, 0f, 1f, 0xCC000000.toInt()); setPadding(12, 0, 12, 0) }
+        stampPlace = line(32f, serif); stampDate = line(20f, mono)
+        st.addView(stampPlace); st.addView(stampDate, lin(WRAP, WRAP, t = 4))
+        stampText = st; stampBox = FrameLayout(this).apply { addView(st, frame(FILL, WRAP, Gravity.BOTTOM)) }
+        root.addView(stampBox, FILL, FILL)
+
         val touch = View(this)
         val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -253,7 +263,7 @@ class MainActivity : Activity() {
     }
 
     private fun save() = p.edit().putInt("secs", secs).putBoolean("random", random).putString("trans", trans).putBoolean("clock", clock).putBoolean("weather", weather).putBoolean("night", night).putInt("nFrom", nFrom).putInt("nTo", nTo).putBoolean("nClock", nClock)
-        .putInt("bri", bri).putBoolean("clean", clean).putString("album", album).putStringSet("favs", HashSet(favs)).apply()
+        .putInt("bri", bri).putBoolean("clean", clean).putBoolean("stamp", stamp).putString("album", album).putStringSet("favs", HashSet(favs)).apply()
 
     private fun say(s: String) { toast.text = s; toast.animate().cancel(); toast.animate().alpha(1f).setDuration(200).start(); ui.removeCallbacks(hush); ui.postDelayed(hush, 2500) }
     private val hush = Runnable { toast.animate().alpha(0f).setDuration(300).start() }
@@ -261,6 +271,7 @@ class MainActivity : Activity() {
     private fun showInfo() {
         for (v in listOf(dial, time, date, rule)) v.visibility = if (clock && timeOk) View.VISIBLE else View.GONE
         wxRow.visibility = if (weather && wx != null) View.VISIBLE else View.GONE
+        stampBox.visibility = if (stamp) View.VISIBLE else View.GONE
         val h = salute(); if (h != hello.text.toString()) hello.text = h
     }
 
@@ -362,7 +373,7 @@ class MainActivity : Activity() {
 
     /** Panel and photo move together: 0 = panel visible, 1 = photo fills the screen */
     private var open = 0f; private var sliding: Animator? = null
-    private fun slide(x: Float) { open = x; side.translationX = SIDE * x; front.open = x; back.open = x }
+    private fun slide(x: Float) { open = x; side.translationX = SIDE * x; front.open = x; back.open = x; stampBox.alpha = x }
     private fun togglePanel() {
         clean = !clean; save(); sliding?.cancel()
         sliding = ValueAnimator.ofFloat(open, if (clean) 1f else 0f).apply {
@@ -443,9 +454,10 @@ class MainActivity : Activity() {
         val c = captions[path]
         val a = c?.second?.let { places.getString(it, "") } ?: ""; val b = c?.first ?: ""; val h = memoryText(path)
         if (a == place.text.toString() && b == taken.text.toString() && h == memory.text.toString()) return
-        val set = Runnable { memory.text = h; memory.visibility = if (h.isEmpty()) View.GONE else View.VISIBLE; place.text = a; taken.text = b; place.visibility = if (a.isEmpty()) View.GONE else View.VISIBLE; credits.animate().alpha(1f).setDuration(500).start() }
-        credits.animate().cancel()
-        if (place.text.isEmpty() && taken.text.isEmpty() && memory.text.isEmpty()) { credits.alpha = 0f; set.run() } else credits.animate().alpha(0f).setDuration(400).withEndAction(set).start()
+        val set = Runnable { memory.text = h; memory.visibility = if (h.isEmpty()) View.GONE else View.VISIBLE; place.text = a; taken.text = b; place.visibility = if (a.isEmpty()) View.GONE else View.VISIBLE; stampPlace.text = a; stampDate.text = b; stampPlace.visibility = place.visibility; stampText.visibility = if (a.isEmpty() && b.isEmpty()) View.GONE else View.VISIBLE
+            for (v in listOf(credits, stampText)) v.animate().alpha(1f).setDuration(500).start() }
+        credits.animate().cancel(); stampText.animate().cancel()
+        if (place.text.isEmpty() && taken.text.isEmpty() && memory.text.isEmpty()) { credits.alpha = 0f; stampText.alpha = 0f; set.run() } else { stampText.animate().alpha(0f).setDuration(400).start(); credits.animate().alpha(0f).setDuration(400).withEndAction(set).start() }
     }
     private fun findPlace(pos: String) {
         val now = SystemClock.elapsedRealtime()
@@ -846,7 +858,7 @@ class MainActivity : Activity() {
     private fun openSettings() {
         val left = page(greeting(), "")
         (panel.getChildAt(1) as LinearLayout).apply {
-            addView(text("was wollt ihr umstellen?", 30f, INK).apply { gravity = Gravity.CENTER })
+            addView(text("was soll sich ändern?", 30f, INK).apply { gravity = Gravity.CENTER })
             // Hidden on purpose, so the greeting feels like part of the frame
             getChildAt(0).setOnLongClickListener { askGreeting(); true }
         }
@@ -857,7 +869,7 @@ class MainActivity : Activity() {
             l.addView(text(label, 28f, INK)); l.addView(text(sub, 14f, MUTED, mono))
             r.addView(l, LinearLayout.LayoutParams(0, WRAP, 1f))
             right.forEach { r.addView(it, lin(WRAP, 52, l = 8)) }
-            rows.addView(r, lin(FILL, 84)); rows.addView(View(this).apply { setBackgroundColor(LINE) }, lin(FILL, 1))
+            rows.addView(r, lin(FILL, 76)); rows.addView(View(this).apply { setBackgroundColor(LINE) }, lin(FILL, 1))
         }
         fun done() { save(); openSettings() }
         fun switch(on: Boolean, name: String, click: () -> Unit) = Toggle(on).apply { contentDescription = name; setOnClickListener { click(); done() } }
@@ -868,9 +880,10 @@ class MainActivity : Activity() {
         row("Übergang", "Überblendung der Fotos", *listOf("weich" to "Weich", "kurz" to "Kurz", "ohne" to "Ohne").map { (k, n) -> pill(n, trans == k) { trans = k; done() } }.toTypedArray())
         row("Uhr", "Uhrzeit und Datum", switch(clock, "Uhr") { clock = !clock; showInfo() })
         row("Wetter", source().name, pill("Quelle") { askSource() }, switch(weather, "Wetter") { weather = !weather; wxTry = 0; showInfo() })
+        row("Ort und Datum im Foto", "Wenn die Seitenleiste ausgeblendet ist", switch(stamp, "Ort und Datum im Foto") { stamp = !stamp; showInfo() })
         row("Nachtabschaltung", "${hm(nFrom)} bis ${hm(nTo)} Uhr, " + if (nClock) "gedimmte Uhr" else "ganz dunkel", pill("Ändern") { askNight() }, switch(night, "Nachtabschaltung") { night = !night })
         row("Helligkeit", "Stufe ${bri + 1} von 5", pill("Dunkler") { bri = (bri - 1).coerceAtLeast(0); applyBrightness(); done() }, pill("Heller") { bri = (bri + 1).coerceAtMost(4); applyBrightness(); done() })
-        left.addView(rows, frame(FILL, WRAP, Gravity.TOP, l = 48, t = 18, r = 48))
+        left.addView(rows, frame(FILL, WRAP, Gravity.TOP, l = 48, t = 14, r = 48))
     }
 
     /** An empty field restores the default greeting */

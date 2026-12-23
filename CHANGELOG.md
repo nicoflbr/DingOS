@@ -2,6 +2,11 @@
 
 Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 to 1.10 predate this public repository, there are no commits or downloads for them.
 
+## [1.16] - 2026-12-23
+
+- With the panel hidden, capture place and date stay on the photo as a small line at the bottom left. Can be turned off in the settings.
+- The question on the settings page now fits one person as well as several
+
 ## [1.15] - 2026-12-23
 
 - From December 24 to 26 the welcome screen is a winter evening with falling snow and "Schöne Weihnachten" with the names from the greeting. Right after power-on the date is not known yet, then the last known day counts (December 20 to 26). So it also works without Wi-Fi.
@@ -78,6 +83,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 
 - First version
 
 [1.11]: https://github.com/nicoflbr/DingOS/releases/tag/v1.11
+[1.16]: https://github.com/nicoflbr/DingOS/releases/tag/v1.16
 [1.15]: https://github.com/nicoflbr/DingOS/releases/tag/v1.15
 [1.14]: https://github.com/nicoflbr/DingOS/releases/tag/v1.14
 [1.13]: https://github.com/nicoflbr/DingOS/releases/tag/v1.13

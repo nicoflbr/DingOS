@@ -26,7 +26,7 @@ Photos, clock and weather. No cloud, no account, no ads.
 - **Slideshow** with soft transitions, shuffled or in order. Photos that do not fill the screen get a blurred background.
 - **Add photos** via USB from a PC or over Wi-Fi from a phone: scan the QR code, pick photos, send.
 - **Manage photos** right on the frame: albums, favorites, rotate, move, delete. JPG files are rotated losslessly.
-- **Capture date and place**, but only from real camera data. A mere file date is never shown.
+- **Capture date and place**, but only from real camera data. A mere file date is never shown. With the panel hidden, both stay on the photo as a small line, which can be turned off.
 - **Memories:** photos taken on this day in earlier years come first and are marked "Heute vor ... Jahren", followed by photos from the same month. Applies to shuffled order.
 - **Personal greeting** on the full screen after power-on, in the morning and on Christmas and New Year. From December 24 to 26 the welcome screen shows falling snow and "Schöne Weihnachten".
 - **Weather and forecast for today** from Open-Meteo, the German Weather Service (DWD), MET Norway or your own JSON address.
@@ -51,6 +51,9 @@ Photos, clock and weather. No cloud, no account, no ads.
 <td align="center" width="50%"><img src="docs/images/settings.png" alt="Settings page with Wi-Fi, weather, display time and night mode"><br><sub>Settings</sub></td>
 <td align="center" width="50%"><img src="docs/images/night.png" alt="Dimmed analog clock on black"><br><sub>Night mode</sub></td>
 </tr>
+<tr>
+<td align="center" width="50%"><img src="docs/images/fullscreen.png" alt="Full screen photo with Königssee and 24. Dezember 2011 at the bottom left"><br><sub>Panel hidden, place and date stay on the photo</sub></td>
+</tr>
 </table>
 
 <sub>All photos are drawn sample images, names and network are made up.</sub>
@@ -60,7 +63,7 @@ Photos, clock and weather. No cloud, no account, no ads.
 1. Enable USB debugging on the frame and connect it to your PC via USB.
 2. Install the APK from the [latest release](https://github.com/nicoflbr/DingOS/releases/latest):
    ```sh
-   adb install -r -g dingos-1.15.apk
+   adb install -r -g dingos-1.16.apk
    ```
 3. Open DingOS and choose Wi-Fi ("WLAN") and the place for the weather ("Ort für das Wetter") in the settings.
 
