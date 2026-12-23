@@ -2,6 +2,12 @@
 
 Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 to 1.10 predate this public repository, there are no commits or downloads for them.
 
+## [1.14] - 2026-12-23
+
+- Welcome screen with the greeting after power-on, it covers the time until photo and clock are ready
+- "Guten Morgen" in the panel for three hours after night mode ends, holiday greetings on December 24 to 26, December 31 and January 1. Names come from the greeting.
+- Shuffled order prefers photos from this day in earlier years, marked "Heute vor ... Jahren", then photos from the same month
+
 ## [1.13] - 2026-12-23
 
 - The greeting can be changed on the frame: long press it on the settings page. The build option `-Pgreeting` is gone.
@@ -67,5 +73,6 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 
 - First version
 
 [1.11]: https://github.com/nicoflbr/DingOS/releases/tag/v1.11
+[1.14]: https://github.com/nicoflbr/DingOS/releases/tag/v1.14
 [1.13]: https://github.com/nicoflbr/DingOS/releases/tag/v1.13
 [1.12]: https://github.com/nicoflbr/DingOS/releases/tag/v1.12

@@ -9,8 +9,8 @@ android {
         applicationId = "de.nico.dingos"
         minSdk = 23
         targetSdk = 23
-        versionCode = 15
-        versionName = "1.13"
+        versionCode = 16
+        versionName = "1.14"
     }
     buildFeatures { buildConfig = true }
     buildTypes {

@@ -97,6 +97,8 @@ object Photos {
 
     /** Capture date for display (empty if unreliable) and rough position, rounded to about 1 km */
     fun caption(path: String): Pair<String, String?> { val e = Exif.read(path); return date(e) to e.lat?.let { String.format(java.util.Locale.US, "%.2f,%.2f", it, e.lon) } }
+    /** Capture day as yyyymmdd, 0 if unreliable */
+    fun day(path: String): Int = Exif.read(path).date?.let { java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(it).toInt() } ?: 0
     private fun date(e: Exif): String = e.date?.let { java.text.SimpleDateFormat("d. MMMM yyyy", java.util.Locale.GERMANY).format(it) } ?: ""
 
     /** Loads scaled down and correctly rotated, at least minW x minH (if the original is large enough). */

@@ -27,6 +27,8 @@ Photos, clock and weather. No cloud, no account, no ads.
 - **Add photos** via USB from a PC or over Wi-Fi from a phone: scan the QR code, pick photos, send.
 - **Manage photos** right on the frame: albums, favorites, rotate, move, delete. JPG files are rotated losslessly.
 - **Capture date and place**, but only from real camera data. A mere file date is never shown.
+- **Memories:** photos taken on this day in earlier years come first and are marked "Heute vor ... Jahren", followed by photos from the same month. Applies to shuffled order.
+- **Personal greeting** on the full screen after power-on, in the morning and on Christmas and New Year.
 - **Weather and forecast for today** from Open-Meteo, the German Weather Service (DWD), MET Norway or your own JSON address.
 - **Night mode** with adjustable times, as a dimmed clock or completely dark.
 
@@ -39,7 +41,7 @@ Photos, clock and weather. No cloud, no account, no ads.
 1. Enable USB debugging on the frame and connect it to your PC via USB.
 2. Install the APK from the [latest release](https://github.com/nicoflbr/DingOS/releases/latest):
    ```sh
-   adb install -r -g dingos-1.13.apk
+   adb install -r -g dingos-1.14.apk
    ```
 3. Open DingOS and choose Wi-Fi ("WLAN") and the place for the weather ("Ort für das Wetter") in the settings.
 
@@ -59,7 +61,7 @@ For the frame to start straight into this app after power-on, the manufacturer a
 
 Photos live in the `DingOS` folder in internal storage. Every subfolder is an album. Loose photos appear under "Alle Fotos" (all photos). JPG, PNG and WEBP are supported, Android 6 cannot read HEIC.
 
-The settings page greets you with "Hallo,". Long press the greeting to set your own. There is no visible button, so it feels like part of the frame.
+The settings page greets you with "Hallo,". Long press the greeting to set your own. There is no visible button, so it feels like part of the frame. Names after "Hallo" are also used for the other greetings, "Hallo Anna," becomes "Guten Morgen, Anna".
 
 ## Privacy
 

@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private val disk = Executors.newSingleThreadExecutor()
     private val net = Executors.newSingleThreadExecutor()
+    private val dates = Executors.newSingleThreadExecutor()
     private lateinit var p: SharedPreferences
 
     // Settings
@@ -58,6 +59,8 @@ class MainActivity : Activity() {
     private var wx: Wx? = null; private var wxAt = 0L; private var wxTry = 0L
     private var lastText = ""; private var timeOk = clockSet()
     private var server: UploadServer? = null
+    private var welcomeAt = 0L // First time the welcome screen had the focus
+    private var today = 0 // Current day as yyyymmdd, 0 while the clock is not set
 
     // Views
     private lateinit var root: FrameLayout; private lateinit var photoBox: FrameLayout
@@ -68,7 +71,7 @@ class MainActivity : Activity() {
     private lateinit var wxIcon: ImageView; private lateinit var wxText: TextView
     private lateinit var menu: LinearLayout; private lateinit var pauseIcon: ImageView; private lateinit var pauseText: TextView; private lateinit var favIcon: ImageView
     private lateinit var panel: FrameLayout; private lateinit var nightView: LinearLayout; private lateinit var nDial: View; private lateinit var nTime: TextView; private lateinit var nDate: TextView
-    private lateinit var toast: TextView
+    private lateinit var toast: TextView; private lateinit var hello: TextView; private lateinit var memory: TextView; private var welcome: View? = null
     private var sendState: TextView? = null
 
     override fun onCreate(b: Bundle?) {
@@ -84,6 +87,7 @@ class MainActivity : Activity() {
         favs = HashSet(p.getStringSet("favs", emptySet())!!)
         turns.all.forEach { (k, v) -> if (v is Int) Photos.extra[k] = v }
         build()
+        if (b == null) buildWelcome()
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE), 1)
         else disk.execute { Photos.prepareFolder(applicationContext) }
@@ -128,9 +132,9 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    override fun onDestroy() { disk.shutdown(); net.shutdown(); thumbJobs.shutdown(); super.onDestroy() }
+    override fun onDestroy() { disk.shutdown(); net.shutdown(); dates.shutdown(); thumbJobs.shutdown(); super.onDestroy() }
 
-    override fun onWindowFocusChanged(f: Boolean) { if (f) hideBars() }
+    override fun onWindowFocusChanged(f: Boolean) { if (f) { hideBars(); if (welcomeAt == 0L) welcomeAt = SystemClock.elapsedRealtime() } }
     private fun hideBars() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -190,7 +194,10 @@ class MainActivity : Activity() {
         wxRow.addView(wxIcon, 32, 32); wxRow.addView(wxText, lin(WRAP, WRAP, l = 12))
         c.addView(dial, 132, 132); c.addView(time, lin(WRAP, WRAP, t = 20)); c.addView(rule, lin(40, 1, t = 24, b = 20)); c.addView(date); c.addView(wxRow, lin(WRAP, WRAP, t = 22))
         side.addView(c, frame(FILL, FILL, Gravity.CENTER, l = 20, r = 20))
+        hello = text("", 30f, INK).apply { gravity = Gravity.CENTER; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
+        side.addView(hello, frame(FILL, WRAP, Gravity.TOP, l = 20, t = 44, r = 20))
         val f = box(false, Gravity.CENTER)
+        memory = text("", 28f, INK).apply { gravity = Gravity.CENTER; visibility = View.GONE }; f.addView(memory)
         place = text("", 28f, INK).apply { gravity = Gravity.CENTER; maxLines = 2 }; taken = text("", 17f, MUTED, mono)
         f.addView(place); f.addView(taken, lin(WRAP, WRAP, t = 4))
         credits = f; side.addView(f, frame(FILL, WRAP, Gravity.BOTTOM, l = 20, r = 20, b = 44))
@@ -251,6 +258,76 @@ class MainActivity : Activity() {
     private fun showInfo() {
         for (v in listOf(dial, time, date, rule)) v.visibility = if (clock && timeOk) View.VISIBLE else View.GONE
         wxRow.visibility = if (weather && wx != null) View.VISIBLE else View.GONE
+        val h = salute(); if (h != hello.text.toString()) hello.text = h
+    }
+
+    // ---------- Personal touches ----------
+    private fun greeting() = p.getString("greeting", null) ?: "Hallo,"
+
+    /** "Hallo Anna und Ben," -> "Anna und Ben". Empty if the greeting does not start with a known salutation. */
+    private fun names(): String {
+        val m = Regex("^(Hallo|Hi|Hey|Moin|Servus|Guten Tag|Liebe[rs]?)\\b[ ,]*", RegexOption.IGNORE_CASE).find(greeting()) ?: return ""
+        return greeting().substring(m.range.last + 1).trim(' ', ',', '!', '.')
+    }
+
+    /** Line at the top of the panel: holidays all day, otherwise a good morning for three hours after night mode ends */
+    private fun salute(): String {
+        if (!timeOk) return ""
+        val c = Calendar.getInstance(); val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+        val start = if (night) nTo else 7 * 60
+        val s = when ((c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)) {
+            1224, 1225, 1226 -> "Frohe Weihnachten"
+            1231 -> "Guten Rutsch"
+            101 -> "Frohes neues Jahr"
+            else -> if (start < 12 * 60 && m in start until start + 180) "Guten Morgen" else return ""
+        }
+        val n = names(); return if (n.isEmpty()) s else "$s,\n$n"
+    }
+
+    /** Greeting on the full screen after power-on, covers the time until photo and clock are ready */
+    private fun buildWelcome() {
+        val c = box(false, Gravity.CENTER).apply { setBackgroundColor(PAPER); setPadding(80, 0, 80, 0); setOnClickListener { endWelcome() } }
+        val t = text(greeting().trimEnd(' ', ','), 92f, INK).apply { gravity = Gravity.CENTER; maxLines = 3 }
+        val l = View(this).apply { setBackgroundColor(MUTED) }
+        c.addView(t); c.addView(l, lin(64, 1, t = 32))
+        for (v in listOf(t, l)) { v.alpha = 0f; v.animate().alpha(1f).setStartDelay(300).setDuration(1600).start() }
+        root.addView(c, FILL, FILL); welcome = c
+    }
+    private fun endWelcome() { val w = welcome ?: return; welcome = null; w.isClickable = false; w.animate().alpha(0f).setDuration(1500).withEndAction { root.removeView(w) }.start() }
+
+    // Capture days as yyyymmdd, 0 without a reliable date
+    private val days = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private var indexed = false; private var indexing = false
+
+    /** Reads the capture days of new photos in the background */
+    private fun index(files: List<String>) {
+        if (indexing) return
+        val todo = files.filter { !days.containsKey(it) }
+        if (todo.isEmpty() && indexed) return
+        indexing = true
+        dates.execute {
+            todo.forEach { days[it] = Photos.day(it) }
+            ui.post { indexing = false; if (!indexed) { indexed = true; favorToday() } }
+        }
+    }
+
+    /** Puts photos from the same day of earlier years first, then those from the same month */
+    private fun sorted(l: List<String>): List<String> = if (today == 0) l else l.sortedBy {
+        val d = days[it] ?: 0
+        if (d == 0 || d / 10000 >= today / 10000) 2 else if (d % 10000 == today % 10000) 0 else if (d / 100 % 100 == today / 100 % 100) 1 else 2
+    }
+
+    /** Applies the preference to the rest of the current round */
+    private fun favorToday() {
+        if (!random || play.size < idx + 3) return
+        val rest = play.drop(idx + 1); val s = sorted(rest)
+        if (s == rest) return
+        play = ArrayList(play.take(idx + 1) + s); dropReady(); preload()
+    }
+
+    private fun memoryText(path: String): String {
+        val d = days[path] ?: 0; val n = today / 10000 - d / 10000
+        return if (today == 0 || d == 0 || n < 1 || d % 10000 != today % 10000) "" else if (n == 1) "Heute vor einem Jahr" else "Heute vor $n Jahren"
     }
 
     /** Panel and photo move together: 0 = panel visible, 1 = photo fills the screen */
@@ -302,9 +379,14 @@ class MainActivity : Activity() {
             val d = Date(); val now = SystemClock.elapsedRealtime()
             // Without a valid time HTTPS fails too, so fetch the weather as soon as the clock is set
             if (clockSet() != timeOk) { timeOk = !timeOk; showInfo(); if (timeOk && wx == null) wxTry = now - 60_001 }
+            val c = Calendar.getInstance()
+            val day = if (timeOk) c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH) else 0
+            if (day != today) { today = day; favorToday(); shown?.let { caption(it) } }
+            // Welcome screen: at least 6 seconds, at most 20 if the clock or the first photo takes longer
+            if (welcome != null && welcomeAt > 0) { val w = now - welcomeAt; if (w > 20_000 || (w > 6_000 && timeOk && (shown != null || empty.visibility == View.VISIBLE))) endWelcome() }
             val t = SimpleDateFormat("HH:mm", Locale.GERMANY).format(d)
-            if (t != lastText) { lastText = t; val s = SimpleDateFormat("EEEE, d. MMMM", Locale.GERMANY).format(d); time.text = t; date.text = s.replace(", ", ",\n"); dial.invalidate(); nDial.invalidate(); nTime.text = t; nDate.text = s }
-            val m = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
+            if (t != lastText) { lastText = t; val s = SimpleDateFormat("EEEE, d. MMMM", Locale.GERMANY).format(d); time.text = t; date.text = s.replace(", ", ",\n"); dial.invalidate(); nDial.invalidate(); nTime.text = t; nDate.text = s; showInfo() }
+            val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
             val dark = night && timeOk && if (nFrom <= nTo) m in nFrom until nTo else m >= nFrom || m < nTo
             if (view == V.SLIDE && dark && now > awakeUntil && now - touched > 30_000) setView(V.NIGHT)
             if (view == V.NIGHT && !dark) setView(V.SLIDE)
@@ -327,11 +409,11 @@ class MainActivity : Activity() {
     private val asked = HashMap<String, Long>()
     private fun caption(path: String) {
         val c = captions[path]
-        val a = c?.second?.let { places.getString(it, "") } ?: ""; val b = c?.first ?: ""
-        if (a == place.text.toString() && b == taken.text.toString()) return
-        val set = Runnable { place.text = a; taken.text = b; place.visibility = if (a.isEmpty()) View.GONE else View.VISIBLE; credits.animate().alpha(1f).setDuration(500).start() }
+        val a = c?.second?.let { places.getString(it, "") } ?: ""; val b = c?.first ?: ""; val h = memoryText(path)
+        if (a == place.text.toString() && b == taken.text.toString() && h == memory.text.toString()) return
+        val set = Runnable { memory.text = h; memory.visibility = if (h.isEmpty()) View.GONE else View.VISIBLE; place.text = a; taken.text = b; place.visibility = if (a.isEmpty()) View.GONE else View.VISIBLE; credits.animate().alpha(1f).setDuration(500).start() }
         credits.animate().cancel()
-        if (place.text.isEmpty() && taken.text.isEmpty()) { credits.alpha = 0f; set.run() } else credits.animate().alpha(0f).setDuration(400).withEndAction(set).start()
+        if (place.text.isEmpty() && taken.text.isEmpty() && memory.text.isEmpty()) { credits.alpha = 0f; set.run() } else credits.animate().alpha(0f).setDuration(400).withEndAction(set).start()
     }
     private fun findPlace(pos: String) {
         val now = SystemClock.elapsedRealtime()
@@ -421,11 +503,11 @@ class MainActivity : Activity() {
     }
 
     private fun applyScan(s: Scan) {
-        scan = s
+        scan = s; index(s.albums.first().files)
         val files = (s.albums.firstOrNull { it.key == album } ?: s.albums.first()).files
         val set = HashSet(files); val have = HashSet(play)
         val cur = play.getOrNull(idx)
-        if (play.isEmpty()) { play = ArrayList(if (random) files.shuffled() else files); idx = 0 }
+        if (play.isEmpty()) { play = ArrayList(if (random) sorted(files.shuffled()) else files); idx = 0 }
         else {
             val fresh = files.filter { it !in have }.shuffled()
             if (fresh.isEmpty() && play.all { it in set }) return
@@ -449,7 +531,7 @@ class MainActivity : Activity() {
         if (random == on) return
         random = on
         val files = (scan.albums.firstOrNull { it.key == album } ?: scan.albums.first()).files; val cur = play.getOrNull(idx)
-        play = ArrayList(if (on) files.shuffled() else files)
+        play = ArrayList(if (on) sorted(files.shuffled()) else files)
         val at = play.indexOf(cur)
         if (on && at > 0) Collections.swap(play, 0, at)
         idx = if (on) 0 else at.coerceAtLeast(0)
@@ -460,7 +542,7 @@ class MainActivity : Activity() {
         if (play.isEmpty()) return
         idx += n
         if (idx >= play.size && !random) idx = 0
-        if (idx >= play.size) { val last = play.last(); play.shuffle(); if (play.size > 1 && play[0] == last) Collections.swap(play, 0, play.size - 1); idx = 0 }
+        if (idx >= play.size) { val last = play.last(); play = ArrayList(sorted(play.shuffled())); if (play.size > 1 && play[0] == last) Collections.swap(play, 0, play.size - 1); idx = 0 }
         if (idx < 0) idx = play.size - 1
         show()
     }
@@ -484,7 +566,7 @@ class MainActivity : Activity() {
         restart()
     }
 
-    private fun compose(path: String): Pic? = try { Photos.compose(path).also { val c = Photos.caption(path); captions[path] = c; c.second?.let { pos -> ui.post { findPlace(pos) } } } } catch (e: Throwable) { android.util.Log.w("dingos", "Foto: $e"); null }
+    private fun compose(path: String): Pic? = try { Photos.compose(path).also { val c = Photos.caption(path); captions[path] = c; if (!days.containsKey(path)) days[path] = Photos.day(path); c.second?.let { pos -> ui.post { findPlace(pos) } } } } catch (e: Throwable) { android.util.Log.w("dingos", "Foto: $e"); null }
 
     private fun preload() {
         if (ready != null || play.size < 2) return
@@ -730,7 +812,7 @@ class MainActivity : Activity() {
 
     // ---------- Settings ----------
     private fun openSettings() {
-        val left = page(p.getString("greeting", null) ?: "Hallo,", "")
+        val left = page(greeting(), "")
         (panel.getChildAt(1) as LinearLayout).apply {
             addView(text("was wollt ihr umstellen?", 30f, INK).apply { gravity = Gravity.CENTER })
             // Hidden on purpose, so the greeting feels like part of the frame
@@ -761,7 +843,7 @@ class MainActivity : Activity() {
 
     /** An empty field restores the default greeting */
     private fun askGreeting() = ask("Begrüßung", "Hallo,", p.getString("greeting", null) ?: "", "Speichern") {
-        p.edit().apply { if (it.isEmpty()) remove("greeting") else putString("greeting", it.take(60)) }.apply(); openSettings()
+        p.edit().apply { if (it.isEmpty()) remove("greeting") else putString("greeting", it.take(60)) }.apply(); showInfo(); openSettings()
     }
 
     private fun hm(m: Int) = String.format(Locale.GERMANY, "%02d:%02d", m / 60, m % 60)
