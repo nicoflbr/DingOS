@@ -14,7 +14,7 @@ adb pull /sdcard/ backup/
 ## 2. Install and check the app
 
 ```sh
-adb install -r -g dingos-1.14.apk
+adb install -r -g dingos-1.15.apk
 adb shell am start -n de.nico.dingos/.MainActivity
 ```
 

@@ -61,6 +61,8 @@ class MainActivity : Activity() {
     private var server: UploadServer? = null
     private var welcomeAt = 0L // First time the welcome screen had the focus
     private var today = 0 // Current day as yyyymmdd, 0 while the clock is not set
+    private var lastDay = 0 // Last day the clock was right before this start
+    private var xmasAt = 0L // Start of the Christmas welcome
 
     // Views
     private lateinit var root: FrameLayout; private lateinit var photoBox: FrameLayout
@@ -71,7 +73,7 @@ class MainActivity : Activity() {
     private lateinit var wxIcon: ImageView; private lateinit var wxText: TextView
     private lateinit var menu: LinearLayout; private lateinit var pauseIcon: ImageView; private lateinit var pauseText: TextView; private lateinit var favIcon: ImageView
     private lateinit var panel: FrameLayout; private lateinit var nightView: LinearLayout; private lateinit var nDial: View; private lateinit var nTime: TextView; private lateinit var nDate: TextView
-    private lateinit var toast: TextView; private lateinit var hello: TextView; private lateinit var memory: TextView; private var welcome: View? = null
+    private lateinit var toast: TextView; private lateinit var hello: TextView; private lateinit var memory: TextView; private var welcome: FrameLayout? = null
     private var sendState: TextView? = null
 
     override fun onCreate(b: Bundle?) {
@@ -87,6 +89,7 @@ class MainActivity : Activity() {
         favs = HashSet(p.getStringSet("favs", emptySet())!!)
         turns.all.forEach { (k, v) -> if (v is Int) Photos.extra[k] = v }
         build()
+        lastDay = p.getInt("lastDay", 0)
         if (b == null) buildWelcome()
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE), 1)
@@ -194,7 +197,7 @@ class MainActivity : Activity() {
         wxRow.addView(wxIcon, 32, 32); wxRow.addView(wxText, lin(WRAP, WRAP, l = 12))
         c.addView(dial, 132, 132); c.addView(time, lin(WRAP, WRAP, t = 20)); c.addView(rule, lin(40, 1, t = 24, b = 20)); c.addView(date); c.addView(wxRow, lin(WRAP, WRAP, t = 22))
         side.addView(c, frame(FILL, FILL, Gravity.CENTER, l = 20, r = 20))
-        hello = text("", 30f, INK).apply { gravity = Gravity.CENTER; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
+        hello = text("", 22f, MUTED).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
         side.addView(hello, frame(FILL, WRAP, Gravity.TOP, l = 20, t = 44, r = 20))
         val f = box(false, Gravity.CENTER)
         memory = text("", 28f, INK).apply { gravity = Gravity.CENTER; visibility = View.GONE }; f.addView(memory)
@@ -270,7 +273,7 @@ class MainActivity : Activity() {
         return greeting().substring(m.range.last + 1).trim(' ', ',', '!', '.')
     }
 
-    /** Line at the top of the panel: holidays all day, otherwise a good morning for three hours after night mode ends */
+    /** Small line at the top of the panel: holidays all day, otherwise a good morning for three hours after night mode ends */
     private fun salute(): String {
         if (!timeOk) return ""
         val c = Calendar.getInstance(); val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
@@ -281,17 +284,44 @@ class MainActivity : Activity() {
             101 -> "Frohes neues Jahr"
             else -> if (start < 12 * 60 && m in start until start + 180) "Guten Morgen" else return ""
         }
-        val n = names(); return if (n.isEmpty()) s else "$s,\n$n"
+        val n = names(); return if (n.isEmpty()) s else "$s, $n"
     }
 
     /** Greeting on the full screen after power-on, covers the time until photo and clock are ready */
     private fun buildWelcome() {
-        val c = box(false, Gravity.CENTER).apply { setBackgroundColor(PAPER); setPadding(80, 0, 80, 0); setOnClickListener { endWelcome() } }
+        val c = box(false, Gravity.CENTER).apply { setPadding(80, 0, 80, 0) }
         val t = text(greeting().trimEnd(' ', ','), 92f, INK).apply { gravity = Gravity.CENTER; maxLines = 3 }
         val l = View(this).apply { setBackgroundColor(MUTED) }
         c.addView(t); c.addView(l, lin(64, 1, t = 32))
         for (v in listOf(t, l)) { v.alpha = 0f; v.animate().alpha(1f).setStartDelay(300).setDuration(1600).start() }
-        root.addView(c, FILL, FILL); welcome = c
+        val w = FrameLayout(this).apply { setBackgroundColor(PAPER); setOnClickListener { endWelcome() } }
+        w.addView(c, FILL, FILL); root.addView(w, FILL, FILL); welcome = w
+    }
+
+    private fun christmas(d: Int) = d % 10000 in 1224..1226
+
+    /**
+     * From December 24 to 26 a snowy Christmas scene replaces the greeting. The clock is not set right after power-on,
+     * so until then the last known day decides: shortly before or during Christmas the scene starts right away.
+     */
+    private fun wantsChristmas() = if (today != 0) christmas(today) else lastDay % 10000 in 1220..1226
+
+    private fun startChristmas(w: FrameLayout) {
+        xmasAt = SystemClock.elapsedRealtime()
+        val s = FrameLayout(this).apply { alpha = 0f }; s.addView(Snow(this), FILL, FILL)
+        val cream = 0xFFF8F0E2.toInt(); val n = names()
+        val c = box(false, Gravity.CENTER).apply { setPadding(80, 0, 80, 110) }
+        fun line(t: String, size: Float) = text(t, size, cream).apply { gravity = Gravity.CENTER; maxLines = 2; setShadowLayer(14f, 0f, 2f, 0x99000000.toInt()) }
+        c.addView(line(if (n.isEmpty()) "Schöne Weihnachten" else "Schöne Weihnachten,", 96f))
+        if (n.isNotEmpty()) c.addView(line(n, 72f), lin(WRAP, WRAP, t = 8))
+        s.addView(c, FILL, FILL); w.addView(s, FILL, FILL)
+        if (welcomeAt == 0L) { // Nothing was visible yet, so skip the normal greeting
+            w.removeViewAt(0); s.alpha = 1f; c.alpha = 0f
+            c.animate().alpha(1f).setStartDelay(300).setDuration(1600).start()
+        } else {
+            w.getChildAt(0).animate().alpha(0f).setDuration(600).start()
+            s.animate().alpha(1f).setStartDelay(500).setDuration(1800).start()
+        }
     }
     private fun endWelcome() { val w = welcome ?: return; welcome = null; w.isClickable = false; w.animate().alpha(0f).setDuration(1500).withEndAction { root.removeView(w) }.start() }
 
@@ -381,9 +411,11 @@ class MainActivity : Activity() {
             if (clockSet() != timeOk) { timeOk = !timeOk; showInfo(); if (timeOk && wx == null) wxTry = now - 60_001 }
             val c = Calendar.getInstance()
             val day = if (timeOk) c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH) else 0
-            if (day != today) { today = day; favorToday(); shown?.let { caption(it) } }
-            // Welcome screen: at least 6 seconds, at most 20 if the clock or the first photo takes longer
-            if (welcome != null && welcomeAt > 0) { val w = now - welcomeAt; if (w > 20_000 || (w > 6_000 && timeOk && (shown != null || empty.visibility == View.VISIBLE))) endWelcome() }
+            if (day != today) { today = day; if (day != 0) p.edit().putInt("lastDay", day).apply(); favorToday(); shown?.let { caption(it) } }
+            // Welcome screen: at least 6 seconds, at most 20 if the clock or the first photo takes longer. Christmas gets 16 seconds.
+            welcome?.let { if (xmasAt == 0L && wantsChristmas()) startChristmas(it) }
+            if (xmasAt > 0) { val w = now - maxOf(xmasAt, welcomeAt); if (welcomeAt > 0 && (w > 16_000 || (w > 6_000 && today != 0 && !christmas(today)))) endWelcome() }
+            else if (welcome != null && welcomeAt > 0) { val w = now - welcomeAt; if (w > 20_000 || (w > 6_000 && timeOk && (shown != null || empty.visibility == View.VISIBLE))) endWelcome() }
             val t = SimpleDateFormat("HH:mm", Locale.GERMANY).format(d)
             if (t != lastText) { lastText = t; val s = SimpleDateFormat("EEEE, d. MMMM", Locale.GERMANY).format(d); time.text = t; date.text = s.replace(", ", ",\n"); dial.invalidate(); nDial.invalidate(); nTime.text = t; nDate.text = s; showInfo() }
             val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
