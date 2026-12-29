@@ -2,6 +2,13 @@
 
 Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 to 1.10 predate this public repository, there are no commits or downloads for them.
 
+## [Unreleased]
+
+- Automatic updates, off by default. When switched on in the settings, the frame looks for a new version on GitHub twice a day, loads and checks it in the background, and Android asks for confirmation the next time somebody uses the slideshow during the day. At most once a day and three times per version.
+- "Nach Updates suchen" in the settings looks for a new version right away. A found version is shown there.
+- Downloads come only from GitHub over HTTPS and must match GitHub's SHA-256, the package name and the signing key of the installed app
+- First unit tests, for the update checks
+
 ## [1.16] - 2026-12-23
 
 - With the panel hidden, capture place and date stay on the photo as a small line at the bottom left. Can be turned off in the settings.

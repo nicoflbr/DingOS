@@ -31,6 +31,7 @@ Photos, clock and weather. No cloud, no account, no ads.
 - **Personal greeting** on the full screen after power-on, in the morning and on Christmas and New Year. From December 24 to 26 the welcome screen shows falling snow and "Schöne Weihnachten".
 - **Weather and forecast for today** from Open-Meteo, the German Weather Service (DWD), MET Norway or your own JSON address.
 - **Night mode** with adjustable times, as a dimmed clock or completely dark.
+- **Updates** from this repository, on request or automatically. Off by default, see [Updates](#updates).
 
 ## Screenshots
 
@@ -72,6 +73,15 @@ For the frame to start straight into this app after power-on, the manufacturer a
 > [!NOTE]
 > Developed and tested on a single device: CF106F, Android 6.0.1, 1280 x 800. The interface is designed for this resolution.
 
+## Updates
+
+The settings have a row "Updates" at the bottom:
+
+- **Nach Updates suchen** looks for a new version right away and offers to install it.
+- **The switch** turns on automatic updates. The frame then looks twice a day and loads a new version in the background. The next time somebody uses the slideshow during the day, Android asks whether to install it. This happens at most once a day and three times per version, after that the settings still show the new version.
+
+The app cannot install anything without this confirmation, and it does not use the root access of the frame for it. Every download is checked against the SHA-256 published by GitHub, the package name and the signing key of the installed app. If Android blocks the first installation, allow unknown sources once, see [Setup](docs/SETUP.md#updates-on-the-frame).
+
 ## Usage
 
 | Gesture | Effect |
@@ -95,6 +105,7 @@ There is no server of our own and no analytics. Photos never leave the frame. On
 | Open-Meteo | Search term | When searching for a place |
 | Open-Meteo | Coordinates of the configured place | For the forecast, if the source lacks data |
 | OpenStreetMap (Nominatim) | Capture location, rounded to about 1 km | Once per area |
+| GitHub | Only the app name "DingOS" | When searching for or loading an update, twice a day if automatic updates are on (off by default) |
 
 Receiving from a phone only works while the page with the QR code is open, and every address contains a new random key. The transfer over Wi-Fi is unencrypted (HTTP), so use it only on your own home network.
 
@@ -106,14 +117,16 @@ You need JDK 17 and the Android SDK (platform 35). Set the SDK path in `ANDROID_
 ./gradlew assembleRelease
 ```
 
-The APK ends up in `app/build/outputs/apk/release/`.
+The APK ends up in `app/build/outputs/apk/release/`. `./gradlew testReleaseUnitTest` runs the tests.
+
+For the frame to find a release, the tag has to be `v<version>` and the file `dingos-<version>.apk`, with a higher `versionCode`. Forks: please put your own repository in `Update.kt`.
 
 > [!IMPORTANT]
 > The APK is signed with your local key `~/.android/debug.keystore`. Android only accepts updates signed with the same key, so your own build can only be installed after uninstalling the release version, and vice versa.
 
 ### Changing the language
 
-The texts are not in resource files but directly in the source: `MainActivity.kt`, `Photos.kt`, `UploadServer.kt`, `Weather.kt` and the phone upload page `app/src/main/assets/send.html`. Place names are requested in German via `language=de` and `accept-language=de` in `Weather.kt`.
+The texts are not in resource files but directly in the source: `MainActivity.kt`, `Photos.kt`, `UploadServer.kt`, `Weather.kt`, `Update.kt` and the phone upload page `app/src/main/assets/send.html`. Place names are requested in German via `language=de` and `accept-language=de` in `Weather.kt`.
 
 <details>
 <summary><b>Source code layout</b></summary>
@@ -127,6 +140,7 @@ The texts are not in resource files but directly in the source: `MainActivity.kt
 | `Exif.kt` | Read camera data, write orientation losslessly |
 | `Weather.kt` | Weather sources, forecast, place names |
 | `UploadServer.kt` | Receives photos from the phone |
+| `Update.kt` | Finds, checks and installs new versions |
 
 `targetSdk` deliberately stays at 23 and ZXing at 3.3.3 so that everything runs on Android 6.
 

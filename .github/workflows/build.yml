@@ -26,4 +26,4 @@ jobs:
       # Also verifies the checksum of the Gradle wrapper
       - uses: gradle/actions/setup-gradle@v6
       # Build check only: the APK would be signed with a different key and would not work as an update
-      - run: ./gradlew lintRelease assembleRelease
+      - run: ./gradlew testReleaseUnitTest lintRelease assembleRelease

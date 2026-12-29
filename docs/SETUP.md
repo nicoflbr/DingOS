@@ -40,6 +40,14 @@ adb reboot
 
 Android then asks which app should be the home screen. Your photos are kept in any case.
 
+## Updates on the frame
+
+New versions can be installed without a PC, in the settings under "Updates". Your photos and settings are kept.
+
+Android 6 only allows this if unknown sources are permitted. If it blocks the installation, open the settings from that message, allow unknown sources, go back to DingOS and tap "Installieren" in the row "Updates" again. This is needed only once.
+
+DingOS restarts after the update. Installing with `adb install -r` keeps working as before.
+
 ## Updating from 1.11 or older
 
 Version 1.12 has a new package name (`de.nico.dingos`), so it installs as a separate app next to the old one. Settings, favorites and the rotation of PNG and WEBP files are not carried over and have to be set again. Photos are kept, because they are in internal storage.
@@ -54,6 +62,7 @@ Version 1.12 has a new package name (`de.nico.dingos`), so it installs as a sepa
 |---|---|
 | The frame hangs while starting | `adb shell am start -n de.nico.dingos/.MainActivity` |
 | No clock after power-on | The frame does not remember the time. The clock appears once it is set over Wi-Fi |
+| "GitHub ist nicht erreichbar" | Check the Wi-Fi connection, then try again later |
 | An update is rejected | The APK was signed with a different key, see [README](../README.md#build-it-yourself) |
 
 ## Security

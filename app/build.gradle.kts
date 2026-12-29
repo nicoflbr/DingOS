@@ -28,4 +28,6 @@ android {
 dependencies {
     // 3.3.3 is the last version that runs on Android 6 without workarounds
     implementation("com.google.zxing:core:3.3.3")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Part of Android, but only as a stub in unit tests
 }

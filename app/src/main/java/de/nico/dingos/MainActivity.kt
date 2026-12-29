@@ -59,6 +59,8 @@ class MainActivity : Activity() {
     private var wx: Wx? = null; private var wxAt = 0L; private var wxTry = 0L
     private var lastText = ""; private var timeOk = clockSet()
     private var server: UploadServer? = null
+    private var auto = false; private var fresh: Release? = null; private var loaded = false // Automatic updates, newer version, its file is checked and ready
+    private var updAt = 0L; private var updBusy = false; private var dark = false // Next automatic check, night right now
     private var welcomeAt = 0L // First time the welcome screen had the focus
     private var today = 0 // Current day as yyyymmdd, 0 while the clock is not set
     private var lastDay = 0 // Last day the clock was right before this start
@@ -86,9 +88,11 @@ class MainActivity : Activity() {
         random = p.getBoolean("random", true)
         secs = p.getInt("secs", 15); trans = p.getString("trans", "weich")!!; clock = p.getBoolean("clock", true); weather = p.getBoolean("weather", true)
         night = p.getBoolean("night", true); bri = p.getInt("bri", 4); clean = p.getBoolean("clean", false); stamp = p.getBoolean("stamp", true); album = p.getString("album", "alle")!!
-        nFrom = p.getInt("nFrom", nFrom); nTo = p.getInt("nTo", nTo); nClock = p.getBoolean("nClock", true)
+        nFrom = p.getInt("nFrom", nFrom); nTo = p.getInt("nTo", nTo); nClock = p.getBoolean("nClock", true); auto = p.getBoolean("auto", false)
         favs = HashSet(p.getStringSet("favs", emptySet())!!)
         turns.all.forEach { (k, v) -> if (v is Int) Photos.extra[k] = v }
+        updAt = SystemClock.elapsedRealtime() + 120_000; Update.tell = { say(it) }
+        if (b == null) disk.execute { Update.tidy(applicationContext) }
         build()
         lastDay = p.getInt("lastDay", 0)
         if (b == null) buildWelcome()
@@ -136,7 +140,7 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    override fun onDestroy() { disk.shutdown(); net.shutdown(); dates.shutdown(); thumbJobs.shutdown(); super.onDestroy() }
+    override fun onDestroy() { Update.tell = null; disk.shutdown(); net.shutdown(); dates.shutdown(); thumbJobs.shutdown(); super.onDestroy() }
 
     override fun onWindowFocusChanged(f: Boolean) { if (f) { hideBars(); if (welcomeAt == 0L) welcomeAt = SystemClock.elapsedRealtime() } }
     private fun hideBars() {
@@ -144,7 +148,7 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
 
-    override fun onUserInteraction() { touched = SystemClock.elapsedRealtime() }
+    override fun onUserInteraction() { touched = SystemClock.elapsedRealtime(); if (loaded) { ui.removeCallbacks(offer); ui.postDelayed(offer, 3000) } }
     @Deprecated("") override fun onBackPressed() { if (view == V.ALBUM && inAlbum != null) openAlbums() else if (view != V.SLIDE) setView(V.SLIDE) else menu(false) }
 
     // ---------- Building blocks ----------
@@ -263,7 +267,7 @@ class MainActivity : Activity() {
     }
 
     private fun save() = p.edit().putInt("secs", secs).putBoolean("random", random).putString("trans", trans).putBoolean("clock", clock).putBoolean("weather", weather).putBoolean("night", night).putInt("nFrom", nFrom).putInt("nTo", nTo).putBoolean("nClock", nClock)
-        .putInt("bri", bri).putBoolean("clean", clean).putBoolean("stamp", stamp).putString("album", album).putStringSet("favs", HashSet(favs)).apply()
+        .putInt("bri", bri).putBoolean("clean", clean).putBoolean("stamp", stamp).putBoolean("auto", auto).putString("album", album).putStringSet("favs", HashSet(favs)).apply()
 
     private fun say(s: String) { toast.text = s; toast.animate().cancel(); toast.animate().alpha(1f).setDuration(200).start(); ui.removeCallbacks(hush); ui.postDelayed(hush, 2500) }
     private val hush = Runnable { toast.animate().alpha(0f).setDuration(300).start() }
@@ -430,13 +434,14 @@ class MainActivity : Activity() {
             val t = SimpleDateFormat("HH:mm", Locale.GERMANY).format(d)
             if (t != lastText) { lastText = t; val s = SimpleDateFormat("EEEE, d. MMMM", Locale.GERMANY).format(d); time.text = t; date.text = s.replace(", ", ",\n"); dial.invalidate(); nDial.invalidate(); nTime.text = t; nDate.text = s; showInfo() }
             val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
-            val dark = night && timeOk && if (nFrom <= nTo) m in nFrom until nTo else m >= nFrom || m < nTo
+            dark = night && timeOk && if (nFrom <= nTo) m in nFrom until nTo else m >= nFrom || m < nTo
             if (view == V.SLIDE && dark && now > awakeUntil && now - touched > 30_000) setView(V.NIGHT)
             if (view == V.NIGHT && !dark) setView(V.SLIDE)
             if (view == V.ALBUM || view == V.SET || view == V.DAY) { if (now - touched > 180_000) setView(V.SLIDE) }
             if (view == V.SEND && now - touched > 900_000) setView(V.SLIDE)
             if (wx != null && now - wxAt > 3 * 3_600_000L) { wx = null; showInfo() }
             if (weather && now - wxTry > (if (wx == null) 60_000 else 1_800_000)) loadWeather()
+            if (auto && timeOk && now > updAt && !updBusy && wifi() != null) autoUpdate()
             ui.removeCallbacks(this); ui.postDelayed(this, 1000)
         }
     }
@@ -869,7 +874,7 @@ class MainActivity : Activity() {
             l.addView(text(label, 28f, INK)); l.addView(text(sub, 14f, MUTED, mono))
             r.addView(l, LinearLayout.LayoutParams(0, WRAP, 1f))
             right.forEach { r.addView(it, lin(WRAP, 52, l = 8)) }
-            rows.addView(r, lin(FILL, 76)); rows.addView(View(this).apply { setBackgroundColor(LINE) }, lin(FILL, 1))
+            rows.addView(r, lin(FILL, 70)); rows.addView(View(this).apply { setBackgroundColor(LINE) }, lin(FILL, 1))
         }
         fun done() { save(); openSettings() }
         fun switch(on: Boolean, name: String, click: () -> Unit) = Toggle(on).apply { contentDescription = name; setOnClickListener { click(); done() } }
@@ -883,7 +888,71 @@ class MainActivity : Activity() {
         row("Ort und Datum im Foto", "Wenn die Seitenleiste ausgeblendet ist", switch(stamp, "Ort und Datum im Foto") { stamp = !stamp; showInfo() })
         row("Nachtabschaltung", "${hm(nFrom)} bis ${hm(nTo)} Uhr, " + if (nClock) "gedimmte Uhr" else "ganz dunkel", pill("Ändern") { askNight() }, switch(night, "Nachtabschaltung") { night = !night })
         row("Helligkeit", "Stufe ${bri + 1} von 5", pill("Dunkler") { bri = (bri - 1).coerceAtLeast(0); applyBrightness(); done() }, pill("Heller") { bri = (bri + 1).coerceAtMost(4); applyBrightness(); done() })
-        left.addView(rows, frame(FILL, WRAP, Gravity.TOP, l = 48, t = 14, r = 48))
+        val n = fresh
+        row("Updates", if (n != null) "Version ${n.version} ist da" else "Version ${BuildConfig.VERSION_NAME}, " + if (auto) "lädt neue Versionen selbst" else "automatische Updates aus",
+            if (n != null) pill("Installieren", true) { askUpdate(n) } else pill("Nach Updates suchen") { findUpdate() },
+            switch(auto, "Automatische Updates") { auto = !auto; updAt = 0 })
+        left.addView(rows, frame(FILL, WRAP, Gravity.TOP, l = 48, t = 10, r = 48))
+    }
+
+    // ---------- Updates ----------
+    private fun found(r: Release?, ok: Boolean) { fresh = r; loaded = ok; updBusy = false; if (active && view == V.SET) openSettings() }
+
+    /** Looks for a new version and loads it in the background. Errors stay silent, the next attempt comes on its own. */
+    private fun autoUpdate() {
+        updBusy = true; val c = applicationContext
+        net.execute {
+            var r = fresh; var ok = loaded; var wait = 12 * 3_600_000L
+            try {
+                r = Update.check(c); ok = false
+                if (r == null) Update.tidy(c)
+                else if (Update.worthIt(c, r)) try { Update.load(c, r); ok = true } catch (e: UpdateError) { if (e.broken) Update.failed(c, r.sha); throw e }
+            } catch (e: Exception) { android.util.Log.w("dingos", "Update: $e"); wait = 3_600_000 }
+            ui.post { updAt = SystemClock.elapsedRealtime() + wait; found(r, ok) }
+        }
+    }
+
+    /** Good moment for the dialog: somebody just used the slideshow by day, and is done with it */
+    private val offer: Runnable = object : Runnable {
+        override fun run() {
+            val r = fresh
+            if (!auto || !loaded || r == null || !active || updBusy || dark || today == 0 || view != V.SLIDE || welcome != null || !Update.mayAsk(applicationContext, r, today)) return
+            if (menu.visibility == View.VISIBLE) { ui.postDelayed(this, 1000); return }
+            Update.asked(applicationContext, r, today); install(r)
+        }
+    }
+
+    private fun findUpdate() {
+        if (updBusy) { say("Suche läuft"); return }
+        if (wifi() == null) { say("Der Rahmen ist nicht mit dem WLAN verbunden"); return }
+        if (!timeOk) { say("Die Uhr ist noch nicht gestellt, bitte kurz warten"); return }
+        updBusy = true; say("Suche läuft")
+        net.execute {
+            try {
+                val r = Update.check(applicationContext)
+                ui.post { found(r, r != null && r == fresh && loaded); if (r == null) say("DingOS ist aktuell") else if (active && view == V.SET) askUpdate(r) }
+            } catch (e: Exception) { android.util.Log.w("dingos", "Update: $e"); ui.post { updBusy = false; say((e as? UpdateError)?.message ?: "Das hat nicht geklappt") } }
+        }
+    }
+
+    private fun askUpdate(r: Release) {
+        sheet("Version ${r.version} ist da", text("Fotos und Einstellungen bleiben erhalten. Gleich fragt Android noch einmal nach, dort bitte \u201EInstallieren\u201C antippen.", 18f, MUTED, mono), 720, false, listOf("Installieren" to { install(r) }))
+    }
+
+    /** Loads the file if needed, then Android asks */
+    private fun install(r: Release) {
+        if (updBusy) { say("Update wird geladen"); return }
+        updBusy = true; if (!loaded) say("Update wird geladen")
+        net.execute {
+            try {
+                Update.load(applicationContext, r)
+                if (active) Update.install(applicationContext, r)
+                ui.post { found(r, true) }
+            } catch (e: Exception) {
+                android.util.Log.w("dingos", "Update: $e"); if ((e as? UpdateError)?.broken == true) Update.failed(applicationContext, r.sha)
+                ui.post { found(r, false); say((e as? UpdateError)?.message ?: "Das hat nicht geklappt") }
+            }
+        }
     }
 
     /** An empty field restores the default greeting */

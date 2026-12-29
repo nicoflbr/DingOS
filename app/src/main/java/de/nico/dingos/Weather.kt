@@ -34,7 +34,7 @@ class Source(val key: String, val name: String, val hint: String)
 /** Weather services and Nominatim ask clients to identify themselves. Forks: please put your own address here. */
 private const val AGENT = "DingOS/${BuildConfig.VERSION_NAME} (+https://github.com/nicoflbr/DingOS)"
 
-/** Weather without an account, selectable source. Place search always uses Open-Meteo. Also place names for photos. All internet connections of the app live here. */
+/** Weather without an account, selectable source. Place search always uses Open-Meteo. Also place names for photos. Internet connections of the app live here, and in Update.kt. */
 object Weather {
     val sources = listOf(
         Source("openmeteo", "Open-Meteo", "weltweit, bestes Modell je Ort"),
@@ -51,8 +51,8 @@ object Weather {
         return f.trustManagers.first { it is X509TrustManager } as X509TrustManager
     }
 
-    /** Android 6 does not know the Let's Encrypt root certificates, so they are bundled. */
-    private fun ssl(c: Context): SSLSocketFactory = factory ?: run {
+    /** Android 6 does not know the Let's Encrypt root certificates, so they are bundled. GitHub needs them too. */
+    fun ssl(c: Context): SSLSocketFactory = factory ?: run {
         val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null) }
         c.resources.openRawResource(R.raw.roots).use { s ->
             CertificateFactory.getInstance("X.509").generateCertificates(s).forEachIndexed { i, x -> ks.setCertificateEntry("r$i", x) }
