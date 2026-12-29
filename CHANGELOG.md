@@ -2,7 +2,7 @@
 
 Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 to 1.10 predate this public repository, there are no commits or downloads for them.
 
-## [Unreleased]
+## [1.17] - 2026-12-29
 
 - Automatic updates, off by default. When switched on in the settings, the frame looks for a new version on GitHub twice a day, loads and checks it in the background, and Android asks for confirmation the next time somebody uses the slideshow during the day. At most once a day and three times per version.
 - "Nach Updates suchen" in the settings looks for a new version right away. A found version is shown there.
@@ -90,6 +90,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 1.0 
 - First version
 
 [1.11]: https://github.com/nicoflbr/DingOS/releases/tag/v1.11
+[1.17]: https://github.com/nicoflbr/DingOS/releases/tag/v1.17
 [1.16]: https://github.com/nicoflbr/DingOS/releases/tag/v1.16
 [1.15]: https://github.com/nicoflbr/DingOS/releases/tag/v1.15
 [1.14]: https://github.com/nicoflbr/DingOS/releases/tag/v1.14
